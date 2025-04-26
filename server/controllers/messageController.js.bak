@@ -1,0 +1,277 @@
+import Message from '../models/messageModel.js';
+import Request from '../models/requestModel.js';
+import mongoose from 'mongoose';
+
+// @desc    Send a message to another user
+// @route   POST /api/messages
+// @access  Private
+export const sendMessage = async (req, res) => {
+  try {
+    console.log('Message send request received:', req.body);
+    const { receiverId, text } = req.body;
+    
+    if (!receiverId || !text) {
+      console.log('Missing required fields:', { receiverId, text });
+      return res.status(400).json({ message: 'Please provide receiverId and text for the message' });
+    }
+
+    // Convert IDs to ObjectId if they're not already
+    let recipientId;
+    try {
+      recipientId = mongoose.Types.ObjectId.isValid(receiverId) 
+        ? new mongoose.Types.ObjectId(receiverId) 
+        : null;
+    } catch (err) {
+      console.error('Error converting receiverId to ObjectId:', err);
+      return res.status(400).json({ message: 'Invalid receiver ID format: ' + err.message });
+    }
+
+    if (!recipientId) {
+      console.log('Invalid receiverId format:', receiverId);
+      return res.status(400).json({ message: 'Invalid receiver ID format' });
+    }
+
+    // Ensure req.user._id is an ObjectId
+    const senderId = mongoose.Types.ObjectId.isValid(req.user._id) 
+      ? req.user._id 
+      : new mongoose.Types.ObjectId(req.user._id);
+
+    console.log('Checking for approved request between', senderId, 'and', recipientId);
+
+    // Check if there's an approved request between users (either direction)
+    const approvedRequest = await Request.findOne({
+      $or: [
+        { senderId: senderId, receiverId: recipientId, status: 'approved' },
+        { senderId: recipientId, receiverId: senderId, status: 'approved' }
+      ]
+    });
+
+    console.log('Approved request found:', approvedRequest);
+
+    if (!approvedRequest) {
+      return res.status(400).json({ 
+        message: 'You can only message users who have accepted your connection request' 
+      });
+    }
+
+    // Make sure all required fields are explicitly defined and properly typed
+    console.log('Creating message with fields:', {
+      sender: senderId,
+      recipient: recipientId,
+      content: text,
+    });
+
+    // Create the message document
+    const messageData = {
+      sender: senderId,
+      recipient: recipientId,
+      content: text
+    };
+
+    const message = await Message.create(messageData);
+
+    console.log('Message created:', message);
+
+    // Return the message with field names the frontend expects
+    const messageForClient = {
+      _id: message._id,
+      senderId: message.sender,
+      receiverId: message.recipient,
+      text: message.content,
+      createdAt: message.createdAt,
+      read: message.read
+    };
+
+    console.log('Returning message to client:', messageForClient);
+    res.status(201).json(messageForClient);
+  } catch (error) {
+    console.error('Error sending message:', error);
+    console.error('Stack trace:', error.stack);
+    res.status(500).json({ 
+      message: error.message,
+      stack: process.env.NODE_ENV === 'production' ? null : error.stack
+    });
+  }
+};
+
+// @desc    Get conversation with another user
+// @route   GET /api/messages/:userId
+// @access  Private
+export const getConversation = async (req, res) => {
+  try {
+    console.log('Get conversation request received for user:', req.params.userId);
+    const otherUserId = req.params.userId;
+    
+    // Convert to ObjectId if it's not already
+    const otherUserObjectId = mongoose.Types.ObjectId.isValid(otherUserId) 
+      ? new mongoose.Types.ObjectId(otherUserId) 
+      : null;
+
+    if (!otherUserObjectId) {
+      console.log('Invalid user ID format:', otherUserId);
+      return res.status(400).json({ message: 'Invalid user ID format' });
+    }
+    
+    // Ensure req.user._id is an ObjectId
+    const currentUserId = mongoose.Types.ObjectId.isValid(req.user._id) 
+      ? req.user._id 
+      : new mongoose.Types.ObjectId(req.user._id);
+      
+    console.log('Checking for approved request between', currentUserId, 'and', otherUserObjectId);
+
+    // Check if there's an approved request between users (either direction)
+    const approvedRequest = await Request.findOne({
+      $or: [
+        { senderId: currentUserId, receiverId: otherUserObjectId, status: 'approved' },
+        { senderId: otherUserObjectId, receiverId: currentUserId, status: 'approved' }
+      ]
+    });
+    
+    console.log('Approved request found:', approvedRequest);
+
+    if (!approvedRequest) {
+      return res.status(400).json({ 
+        message: 'You can only view messages with users who have accepted your connection request' 
+      });
+    }
+
+    console.log('Finding messages between', currentUserId, 'and', otherUserObjectId);
+    
+    const messages = await Message.find({
+      $or: [
+        { sender: currentUserId, recipient: otherUserObjectId },
+        { sender: otherUserObjectId, recipient: currentUserId }
+      ]
+    }).sort({ createdAt: 1 });
+    
+    console.log('Found messages count:', messages.length);
+
+    // Mark messages as read if they were sent to current user
+    await Message.updateMany(
+      { sender: otherUserObjectId, recipient: currentUserId, read: false },
+      { read: true }
+    );
+
+    // Convert messages to a format the frontend expects
+    const messagesForClient = messages.map(msg => ({
+      _id: msg._id,
+      senderId: msg.sender,
+      receiverId: msg.recipient,
+      text: msg.content,
+      createdAt: msg.createdAt,
+      read: msg.read
+    }));
+    
+    console.log('Returning messages to client');
+    res.json(messagesForClient);
+  } catch (error) {
+    console.error('Error getting conversation:', error);
+    console.error('Stack trace:', error.stack);
+    res.status(500).json({ 
+      message: error.message,
+      stack: process.env.NODE_ENV === 'production' ? null : error.stack
+    });
+  }
+};
+
+// @desc    Get all conversations for current user
+// @route   GET /api/messages
+// @access  Private
+export const getConversations = async (req, res) => {
+  try {
+    console.log('Get conversations request received');
+    
+    // Ensure req.user._id is an ObjectId
+    const currentUserId = mongoose.Types.ObjectId.isValid(req.user._id) 
+      ? req.user._id 
+      : new mongoose.Types.ObjectId(req.user._id);
+    
+    console.log('Getting conversations for user:', currentUserId);
+    
+    // Get all users that the current user has exchanged messages with
+    const conversations = await Message.aggregate([
+      {
+        $match: {
+          $or: [
+            { sender: currentUserId },
+            { recipient: currentUserId }
+          ]
+        }
+      },
+      {
+        $sort: { createdAt: -1 }
+      },
+      {
+        $group: {
+          _id: {
+            $cond: [
+              { $eq: ['$sender', currentUserId] },
+              '$recipient',
+              '$sender'
+            ]
+          },
+          lastMessage: { $first: '$$ROOT' },
+          unreadCount: {
+            $sum: {
+              $cond: [
+                { 
+                  $and: [
+                    { $eq: ['$recipient', currentUserId] },
+                    { $eq: ['$read', false] }
+                  ] 
+                },
+                1,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'user'
+        }
+      },
+      {
+        $unwind: '$user'
+      },
+      {
+        $project: {
+          _id: 1,
+          userId: '$_id',
+          name: '$user.name',
+          lastMessage: 1,
+          unreadCount: 1
+        }
+      }
+    ]);
+    
+    console.log('Found conversations count:', conversations.length);
+
+    // Convert lastMessage to a format the frontend expects
+    const conversationsForClient = conversations.map(conv => ({
+      ...conv,
+      lastMessage: {
+        _id: conv.lastMessage._id,
+        senderId: conv.lastMessage.sender,
+        receiverId: conv.lastMessage.recipient,
+        text: conv.lastMessage.content,
+        createdAt: conv.lastMessage.createdAt,
+        read: conv.lastMessage.read
+      }
+    }));
+    
+    console.log('Returning conversations to client');
+    res.json(conversationsForClient);
+  } catch (error) {
+    console.error('Error getting conversations:', error);
+    console.error('Stack trace:', error.stack);
+    res.status(500).json({ 
+      message: error.message,
+      stack: process.env.NODE_ENV === 'production' ? null : error.stack 
+    });
+  }
+}; 

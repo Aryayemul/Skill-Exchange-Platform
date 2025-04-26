@@ -1,0 +1,125 @@
+  
+  /* RegistrationPage.css */
+.registration-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;  /* Ensure it takes the full viewport height */
+  width: 100vw;  /* Ensure it takes the full viewport width */
+  background: linear-gradient(to right, #3b82f6, #8b5cf6);
+  padding: 1rem;  /* Add padding to prevent cutoff on small screens */
+  box-sizing: border-box;  /* Ensures padding doesn't cause overflow */
+  overflow: hidden;  /* Prevents any unwanted horizontal scrolling */
+}
+
+.form-wrapper {
+  width: 100%;
+  max-width: 512px;
+  margin: auto;
+  padding: 1.5rem;
+  background: rgb(0, 0, 0);
+  border-radius: 1rem;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  text-align: center;  /* Ensures all content inside is centered */
+}
+
+/* Centering the Button Group */
+.button-group {
+  display: flex;
+  justify-content: center;  /* Centers buttons horizontally */
+  gap: 1rem;
+}
+
+  
+  
+  .form-title {
+    font-size: 1.875rem;
+    font-weight: 700;
+    text-align: center;
+    color: #ffffff;
+    margin-bottom: 1.5rem;
+  }
+  
+  .form-group {
+    margin-bottom: 1rem;
+  }
+  
+  .form-group label {
+    display: block;
+    font-weight: 600;
+    color: rgb(0, 255, 255);
+    margin-bottom: 0.5rem;
+  }
+  
+  .form-input {
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid #ffffff;
+    border-radius: 0.25rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .form-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(243, 1, 1, 0.1);
+  }
+  
+  .btn {
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  
+  .btn-primary {
+    background-color: #2563eb;
+    color: white;
+    border: none;
+  }
+  
+  .btn-primary:hover {
+    background-color: #1d4ed8;
+  }
+  
+  .btn-secondary {
+    background-color: #4b5563;
+    color: white;
+    border: none;
+  }
+  
+  .btn-secondary:hover {
+    background-color: #374151;
+  }
+  
+  .checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1rem 0;
+  }
+  
+  
+  .file-input {
+    padding: 0.5rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.25rem;
+  }
+  
+  .textarea {
+    resize: vertical;
+    min-height: 100px;
+  }
+
+.error-message {
+  background-color: #ffebee;
+  color: #c62828;
+  padding: 12px;
+  border-radius: 4px;
+  margin-bottom: 20px;
+  text-align: center;
+  font-weight: 500;
+  border-left: 4px solid #c62828;
+}
